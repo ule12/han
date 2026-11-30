@@ -57,9 +57,7 @@ jobs:
           fi
           rm -rf _site
           mkdir -p _site
-          cp -R site/. _site/
-          cp -R assets _site/assets
-          perl -pi -e 's#\.\./assets/#assets/#g' _site/index.html _site/styles.css
+          # No landing page: the site root stays a 404 and only the unlisted path serves the app.
           # Browser-only HOP editor (rhwp WASM); documents never leave the browser.
           cp -R apps/studio-host/dist "_site/${HOP_WEB_PATH}"
           perl -pi -e 's#<head>#<head>\n    <meta name="robots" content="noindex, nofollow">#' "_site/${HOP_WEB_PATH}/index.html"
