@@ -3,9 +3,7 @@
 # Build command: bash scripts/build-web.sh   Output directory: apps/studio-host/dist
 set -euo pipefail
 
-if [ ! -f third_party/rhwp/rhwp-studio/package.json ]; then
-  git submodule update --init --depth 1 third_party/rhwp
-fi
+bash scripts/fetch-rhwp-web.sh
 
 corepack enable
 pnpm install --frozen-lockfile
