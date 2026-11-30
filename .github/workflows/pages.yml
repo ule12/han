@@ -1,0 +1,82 @@
+name: HOP Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: hop-pages
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  deploy:
+    name: Deploy GitHub Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web editor
+        run: pnpm run build:studio
+
+      - name: Prepare site
+        shell: bash
+        env:
+          # Unlisted path for the web editor. Kept in a repository secret so it never
+          # appears in source or logs; only people given the link can find the editor.
+          HOP_WEB_PATH: ${{ secrets.HOP_WEB_PATH }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${HOP_WEB_PATH:-}" =~ ^[A-Za-z0-9_-]{16,}$ ]]; then
+            echo "::error::Set the HOP_WEB_PATH secret to a random path of 16+ letters, digits, '-' or '_'."
+            exit 1
+          fi
+          rm -rf _site
+          mkdir -p _site
+          cp -R site/. _site/
+          cp -R assets _site/assets
+          perl -pi -e 's#\.\./assets/#assets/#g' _site/index.html _site/styles.css
+          # Browser-only HOP editor (rhwp WASM); documents never leave the browser.
+          cp -R apps/studio-host/dist "_site/${HOP_WEB_PATH}"
+          perl -pi -e 's#<head>#<head>\n    <meta name="robots" content="noindex, nofollow">#' "_site/${HOP_WEB_PATH}/index.html"
+          printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          # The artifact contains the unlisted path; keep it downloadable as briefly as possible.
+          retention-days: 1
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
